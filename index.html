@@ -15,6 +15,7 @@ button{background:#b8f3ce;color:#143228;font:inherit;padding:14px;border:none;bo
 const params=new URLSearchParams(location.hash.slice(1));
 const origin=params.get('origin'),nonce=params.get('nonce'),mode=params.get('mode');
 const status=document.getElementById('status'),video=document.getElementById('camera');
+const back=params.get('back'),backOk=!!back&&/^https:\/\/script\.google\.com\/(a\/macros\/[a-z0-9.-]+|macros)\/s\/[\w-]+\/(exec|dev)\?/.test(back);
 const connected=window.opener&&/^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/.test(origin)&&nonce;
 let stream,reader,stopped=false;
 document.getElementById('title').textContent='สแกน '+(mode==='item'?'Item Code':'Location');
@@ -24,11 +25,12 @@ function stop(){
  stream?.getTracks().forEach(track=>track.stop())
 }
 window.addEventListener('pagehide',stop);
-document.getElementById('stop').onclick=()=>{stop();status.textContent='หยุดสแกนแล้ว';window.close()};
+document.getElementById('stop').onclick=()=>{stop();status.textContent='หยุดสแกนแล้ว';if(backOk)location.replace(back);else window.close()};
 function found(code){
  if(stopped||!code)return;
  stop();
  status.textContent='อ่านได้ '+code;
+ if(backOk){status.textContent+=' · กลับไปที่ PALLET FLOW';location.replace(back+'&scan='+encodeURIComponent(code));return}
  if(connected){
  window.opener.postMessage({nonce,code},origin);
  status.textContent+=' · กลับไปที่ PALLET FLOW';
