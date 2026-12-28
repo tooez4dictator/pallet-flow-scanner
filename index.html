@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="th"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PALLET FLOW · สแกนบาร์โค้ด</title>
+<style>
+body{font:16px system-ui;background:#122d26;color:white;margin:0 auto;max-width:650px;padding:24px}
+h1{font-size:24px}video{width:100%;height:52vh;object-fit:cover;background:#071e19;border-radius:12px}
+button{background:#b8f3ce;color:#143228;font:inherit;padding:14px;border:none;border-radius:10px;width:100%}
+</style>
+<small>PALLET FLOW · TWRM</small><h1 id="title">สแกนบาร์โค้ด</h1>
+<video id="camera" muted playsinline autoplay></video>
+<p id="status" role="status">กำลังเปิดกล้องหลัง…</p>
+<button id="stop">หยุดสแกน</button>
+<script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"></script>
+<script>
+const params=new URLSearchParams(location.hash.slice(1));
+const origin=params.get('origin'),nonce=params.get('nonce'),mode=params.get('mode');
+const status=document.getElementById('status'),video=document.getElementById('camera');
+const connected=window.opener&&/^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/.test(origin)&&nonce;
+let stream,reader,stopped=false;
+document.getElementById('title').textContent='สแกน '+(mode==='item'?'Item Code':'Location');
+function stop(){
+ stopped=true;
+ reader?.reset();
+ stream?.getTracks().forEach(track=>track.stop())
+}
+window.addEventListener('pagehide',stop);
+document.getElementById('stop').onclick=()=>{stop();status.textContent='หยุดสแกนแล้ว';window.close()};
+function found(code){
+ if(stopped||!code)return;
+ stop();
+ status.textContent='อ่านได้ '+code;
+ if(connected){
+ window.opener.postMessage({nonce,code},origin);
+ status.textContent+=' · กลับไปที่ PALLET FLOW';
+ window.close()
+ }
+}
+async function scan(){
+ try{
+ stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1280}}});
+ if(stopped)return stop();
+ video.srcObject=stream;
+ await video.play();
+ status.textContent='เล็งกล้องไปที่บาร์โค้ด';
+ if(window.BarcodeDetector){
+ const detector=new BarcodeDetector();
+ while(!stopped){
+ const results=await detector.detect(video);
+ if(results.length===1)found(results[0].rawValue);
+ await new Promise(resolve=>setTimeout(resolve,150))
+ }
+ }else{
+ reader=new ZXing.BrowserMultiFormatReader();
+ reader.decodeFromStream(stream,video,result=>{if(result)found(result.getText())})
+ }
+ }catch(e){
+ stop();
+ status.textContent='เปิดกล้องไม่ได้ กรุณาอนุญาตกล้องในเบราว์เซอร์ แล้วเปิดหน้าสแกนอีกครั้ง'
+ }
+}
+scan()
+</script></html>
