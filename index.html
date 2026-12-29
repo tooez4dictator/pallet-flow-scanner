@@ -16,7 +16,7 @@ const params=new URLSearchParams(location.hash.slice(1));
 const origin=params.get('origin'),nonce=params.get('nonce'),mode=params.get('mode');
 const status=document.getElementById('status'),video=document.getElementById('camera');
 const back=params.get('back'),backOk=!!back&&/^https:\/\/script\.google\.com\/(a\/macros\/[a-z0-9.-]+|a\/[a-z0-9.-]+\/macros|macros)\/s\/[\w-]+\/(exec|dev)\?/.test(back);
-const connected=window.opener&&/^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/.test(origin)&&nonce;
+const connected=window.opener&&/^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/.test(origin)&&nonce&&(params.get('tab')==='1'||!backOk);
 let stream,reader,stopped=false;
 document.getElementById('title').textContent='สแกน '+(mode==='item'?'Item Code':'Location');
 function stop(){
@@ -25,17 +25,20 @@ function stop(){
  stream?.getTracks().forEach(track=>track.stop())
 }
 window.addEventListener('pagehide',stop);
-document.getElementById('stop').onclick=()=>{stop();status.textContent='หยุดสแกนแล้ว';if(backOk)location.replace(back);else window.close()};
+document.getElementById('stop').onclick=()=>{stop();status.textContent='หยุดสแกนแล้ว';
+ if(connected){window.close();if(backOk)setTimeout(()=>location.replace(back),600)}else if(backOk)location.replace(back);else window.close()
+};
 function found(code){
  if(stopped||!code)return;
  stop();
  status.textContent='อ่านได้ '+code;
- if(backOk){status.textContent+=' · กลับไปที่ PALLET FLOW';location.replace(back+'&scan='+encodeURIComponent(code));return}
+ status.textContent+=' · กลับไปที่ PALLET FLOW';
+ const redirect=()=>location.replace(back+'&scan='+encodeURIComponent(code));
  if(connected){
  window.opener.postMessage({nonce,code},origin);
- status.textContent+=' · กลับไปที่ PALLET FLOW';
- window.close()
- }
+ window.close();
+ if(backOk)setTimeout(redirect,600)
+ }else if(backOk)redirect()
 }
 async function scan(){
  try{
